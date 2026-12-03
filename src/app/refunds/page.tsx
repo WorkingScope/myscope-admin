@@ -30,7 +30,7 @@ interface PendingRefund {
   number_of_tickets: number
   amount: number | string
   currency: string
-  provider: "mpgs" | "koko" | string
+  provider: "dialog" | "koko" | string
   gateway_reference: string | null
   refund_reason: string | null
   requested_at: string
@@ -56,7 +56,7 @@ function ProviderBadge({ provider }: { provider: string }) {
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-      MPGS
+      Dialog
     </span>
   )
 }
@@ -71,7 +71,7 @@ export default function RefundsPage() {
   // is small by nature (bounded to whatever's currently unresolved), so
   // there's no need for a server-side search endpoint.
   const [search, setSearch] = useState("")
-  const [providerFilter, setProviderFilter] = useState<"all" | "mpgs" | "koko">("all")
+  const [providerFilter, setProviderFilter] = useState<"all" | "dialog" | "koko">("all")
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -83,18 +83,18 @@ export default function RefundsPage() {
     })
   }, [rows, search, providerFilter])
 
-  // Action modal — shared by both the MPGS (gateway call) and Koko (manual
+  // Action modal — shared by both the Dialog (gateway call) and Koko (manual
   // record) paths, distinguished by `target.provider`.
   const [target, setTarget] = useState<PendingRefund | null>(null)
   const [reason, setReason] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  // MPGS rows default to the automatic (gateway-calling) path. Staff flip
-  // this when they've already refunded the card directly in Seylan's own
+  // Dialog rows default to the automatic (gateway-calling) path. Staff flip
+  // this when they've already refunded the card directly in Dialog's own
   // dashboard — same shape as Koko's always-manual path, just opt-in here
-  // since the automatic path should stay the default for MPGS.
+  // since the automatic path should stay the default for Dialog.
   const [manualMode, setManualMode] = useState(false)
-  // Only meaningful in a manual path (Koko's, or MPGS's opt-in) — the
-  // automatic MPGS path always refunds the full payment via the gateway
+  // Only meaningful in a manual path (Koko's, or Dialog's opt-in) — the
+  // automatic Dialog path always refunds the full payment via the gateway
   // call itself, so there's nothing to type there.
   const [amountText, setAmountText] = useState("")
 
@@ -144,11 +144,11 @@ export default function RefundsPage() {
         await adminAPI.refundBookingKokoManual(target.booking_id, reason.trim(), partialAmount)
         toast.success("Refund recorded.")
       } else if (manualMode) {
-        await adminAPI.refundBookingMpgsManual(target.booking_id, reason.trim(), partialAmount)
+        await adminAPI.refundBookingDialogManual(target.booking_id, reason.trim(), partialAmount)
         toast.success("Refund recorded.")
       } else {
         await adminAPI.refundBooking(target.booking_id, reason.trim())
-        toast.success("Refund processed via MPGS.")
+        toast.success("Refund processed via Dialog.")
       }
       setTarget(null)
       setReason("")
@@ -191,7 +191,7 @@ export default function RefundsPage() {
                   />
                 </div>
                 <div className="flex gap-1 rounded-lg bg-muted p-1">
-                  {(["all", "mpgs", "koko"] as const).map((p) => (
+                  {(["all", "dialog", "koko"] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
@@ -306,8 +306,8 @@ export default function RefundsPage() {
                   {target.provider === "koko"
                     ? "Mark refunded via Koko"
                     : manualMode
-                      ? "Record manual MPGS refund"
-                      : "Process MPGS refund"}
+                      ? "Record manual Dialog refund"
+                      : "Process Dialog refund"}
                 </h2>
                 <button type="button" onClick={closeAction} aria-label="Close" title="Close" className="rounded-md p-1 text-muted-foreground hover:bg-muted">
                   <X className="h-4 w-4" />
@@ -322,7 +322,7 @@ export default function RefundsPage() {
 
                 {target.provider === "koko" ? (
                   <div className="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                    Koko has no refund API — process this refund in Koko's merchant portal <em>first</em>, using the
+                    Koko has no refund API — process this refund in Koko&apos;s merchant portal <em>first</em>, using the
                     order reference below, then confirm here. This only records that it was done; it does not move any money.
                     <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px]">
                       <span className="truncate">{target.gateway_reference || "(no Koko order id on file)"}</span>
@@ -340,17 +340,17 @@ export default function RefundsPage() {
                   <>
                     {manualMode ? (
                       <div className="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                        Use this only if you already refunded this card directly in Seylan's merchant dashboard
-                        (Order &amp; Transaction Search). This does <strong>not</strong> call MPGS — it only records the
+                        Use this only if you already refunded this card directly in Dialog&apos;s merchant dashboard.
+                        This does <strong>not</strong> call Dialog — it only records the
                         refund in MyScope, cancels the booking, releases inventory, and notifies the buyer. If you
-                        haven't refunded on Seylan's side yet, do that first — otherwise the buyer never gets their money.
+                        haven&apos;t refunded on Dialog&apos;s side yet, do that first — otherwise the buyer never gets their money.
                         <div className="mt-2 font-mono text-[11px] text-amber-800 dark:text-amber-200">
-                          {target.gateway_reference || "(no order id on file)"}
+                          {target.gateway_reference || "(no transaction id on file)"}
                         </div>
                       </div>
                     ) : (
                       <div className="rounded-lg bg-primary/5 p-3 text-xs text-muted-foreground">
-                        This calls MPGS's refund API directly — the buyer's card will actually be refunded when you confirm.
+                        This calls Dialog&apos;s refund API directly — the buyer&apos;s card will actually be refunded when you confirm.
                       </div>
                     )}
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -360,7 +360,7 @@ export default function RefundsPage() {
                         onChange={(e) => setManualMode(e.target.checked)}
                         className="h-3.5 w-3.5 rounded border-input"
                       />
-                      I already refunded this manually on Seylan's dashboard
+                      I already refunded this manually on Dialog&apos;s dashboard
                     </label>
                   </>
                 )}

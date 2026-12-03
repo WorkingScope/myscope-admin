@@ -321,12 +321,12 @@ export const adminAPI = {
   // so the payment record and the buyer's refund email/SMS aren't overstated.
   refundBookingKokoManual: (booking_id: string, reason: string, amount?: number) =>
     api.post('/admin/refunds/koko-manual', { booking_id, reason, amount }),
-  // Escape hatch for an MPGS refund staff already processed directly in
-  // Seylan's merchant dashboard instead of via refundBooking() above — no
+  // Escape hatch for a Dialog refund staff already processed directly in
+  // Dialog's merchant dashboard instead of via refundBooking() above — no
   // gateway call happens here, this only catches up MyScope's own booking
   // status / inventory / notifications. `amount` is optional, same as above.
-  refundBookingMpgsManual: (booking_id: string, reason: string, amount?: number) =>
-    api.post('/admin/refunds/mpgs-manual', { booking_id, reason, amount }),
+  refundBookingDialogManual: (booking_id: string, reason: string, amount?: number) =>
+    api.post('/admin/refunds/dialog-manual', { booking_id, reason, amount }),
 
   // Payouts (Step 12)
   getPayouts: (status?: 'requested' | 'approved' | 'paid' | 'rejected') =>
