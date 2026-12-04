@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Archive, CheckCircle, Clock, CreditCard, ExternalLink, ImageIcon,
-  Loader2, Mail, MapPin, Package, RotateCcw, Tag, Trash2, Truck, User, Wallet, WalletMinimal, XCircle,
+  Loader2, Mail, MapPin, Package, Percent, RotateCcw, Tag, Trash2, Truck, User, Wallet, WalletMinimal, XCircle,
 } from "lucide-react"
 
 type ProductStatus = "draft" | "pending_review" | "published" | "sold_out" | "rejected" | "archived"
@@ -52,6 +52,11 @@ interface AdminProduct {
   // Admin-controlled toggle for the Koko BNPL payment option, on top of the
   // global Koko feature flag. Default true. Absent on pre-migration rows.
   koko_enabled?: boolean
+  // Admin-only fee overrides. null/absent = use the platform-wide default.
+  // convenience_fee_pct: charged to the buyer (ignored if the toggle above
+  // is off). platform_fee_pct: deducted from the organizer's payout.
+  convenience_fee_pct?: number | null
+  platform_fee_pct?: number | null
   rejection_reason: string | null
   submitted_at: string | null
   reviewed_at: string | null
@@ -100,14 +105,30 @@ export default function AdminShopProductDetailPage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // Optional fee overrides, settable at the moment of approval — percentage
+  // strings like "3.5" (not fractions) for a friendlier input; converted to
+  // a 0-1 fraction on submit. Blank = leave unset (platform default).
+  const [approveFeePctInput, setApproveFeePctInput] = useState("")
+  const [approvePlatformFeePctInput, setApprovePlatformFeePctInput] = useState("")
+
+  // Same two overrides, editable any time after approval — seeded from the
+  // loaded product, independent "Set" buttons per field.
+  const [feePctInput, setFeePctInput] = useState("")
+  const [savingFeePct, setSavingFeePct] = useState(false)
+  const [platformFeePctInput, setPlatformFeePctInput] = useState("")
+  const [savingPlatformFeePct, setSavingPlatformFeePct] = useState(false)
+
   const load = useCallback(async () => {
     if (!id) return
     try {
       setLoading(true)
       setError(null)
       const res = await adminAPI.getShopProductById(id)
-      setProduct(res.data?.data?.product ?? null)
+      const p = res.data?.data?.product ?? null
+      setProduct(p)
       setUnitsSold(res.data?.data?.units_sold ?? 0)
+      setFeePctInput(p?.convenience_fee_pct != null ? String(p.convenience_fee_pct * 100) : "")
+      setPlatformFeePctInput(p?.platform_fee_pct != null ? String(p.platform_fee_pct * 100) : "")
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to load product")
     } finally {
@@ -119,9 +140,23 @@ export default function AdminShopProductDetailPage() {
 
   const approve = async () => {
     if (!product) return
+    // Blank input = leave unset (platform default); "3.5" -> 0.035.
+    const convFee = approveFeePctInput.trim() === "" ? undefined : Number(approveFeePctInput) / 100
+    const platFee = approvePlatformFeePctInput.trim() === "" ? undefined : Number(approvePlatformFeePctInput) / 100
+    if (convFee !== undefined && (!Number.isFinite(convFee) || convFee < 0 || convFee > 1)) {
+      toast.error("Convenience fee % must be a number between 0 and 100.")
+      return
+    }
+    if (platFee !== undefined && (!Number.isFinite(platFee) || platFee < 0 || platFee > 1)) {
+      toast.error("Platform fee % must be a number between 0 and 100.")
+      return
+    }
     setActing(true)
     try {
-      await adminAPI.approveShopProduct(product.id)
+      await adminAPI.approveShopProduct(product.id, {
+        ...(convFee !== undefined ? { convenience_fee_pct: convFee } : {}),
+        ...(platFee !== undefined ? { platform_fee_pct: platFee } : {}),
+      })
       toast.success("Product approved — now live in the shop.")
       load()
     } catch (err: any) {
@@ -189,6 +224,50 @@ export default function AdminShopProductDetailPage() {
       toast.error(err?.response?.data?.message || "Failed to update convenience fee")
     } finally {
       setActing(false)
+    }
+  }
+
+  // Per-product convenience-fee PERCENTAGE override, on top of the on/off
+  // toggle above. Blank input clears the override (back to platform default).
+  const saveFeePct = async () => {
+    if (!product) return
+    const trimmed = feePctInput.trim()
+    let pct: number | null = trimmed === "" ? null : Number(trimmed) / 100
+    if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 1)) {
+      toast.error("Must be a number between 0 and 100.")
+      return
+    }
+    setSavingFeePct(true)
+    try {
+      await adminAPI.setShopProductConvenienceFeePct(product.id, pct)
+      toast.success(pct === null ? "Convenience fee reset to platform default." : `Convenience fee set to ${trimmed}%.`)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to update convenience fee %")
+    } finally {
+      setSavingFeePct(false)
+    }
+  }
+
+  // Per-product PAYOUT platform-fee percentage override — deducted from the
+  // organizer's payout, not charged to the buyer. Blank clears the override.
+  const savePlatformFeePct = async () => {
+    if (!product) return
+    const trimmed = platformFeePctInput.trim()
+    let pct: number | null = trimmed === "" ? null : Number(trimmed) / 100
+    if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 1)) {
+      toast.error("Must be a number between 0 and 100.")
+      return
+    }
+    setSavingPlatformFeePct(true)
+    try {
+      await adminAPI.setShopProductPlatformFeePct(product.id, pct)
+      toast.success(pct === null ? "Platform fee reset to platform default." : `Platform fee set to ${trimmed}%.`)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to update platform fee %")
+    } finally {
+      setSavingPlatformFeePct(false)
     }
   }
 
@@ -447,6 +526,63 @@ export default function AdminShopProductDetailPage() {
                     <CreditCard className="h-4 w-4" /> Disable Koko
                   </button>
                 )}
+
+                {/* Fee percentage overrides — independent of the on/off
+                    toggles above. Blank + Set clears back to the platform
+                    default. convenience fee = buyer-paid; platform fee =
+                    deducted from the organizer's payout. */}
+                <div className="space-y-1.5 border-t border-border pt-3">
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Percent className="h-3.5 w-3.5" /> Convenience fee override (%)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={feePctInput}
+                      onChange={(e) => setFeePctInput(e.target.value)}
+                      placeholder="Platform default"
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={saveFeePct}
+                      disabled={savingFeePct}
+                      className="shrink-0 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted/70 disabled:opacity-60"
+                    >
+                      {savingFeePct ? "..." : "Set"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Percent className="h-3.5 w-3.5" /> Platform (payout) fee override (%)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={platformFeePctInput}
+                      onChange={(e) => setPlatformFeePctInput(e.target.value)}
+                      placeholder="Platform default"
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={savePlatformFeePct}
+                      disabled={savingPlatformFeePct}
+                      className="shrink-0 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted/70 disabled:opacity-60"
+                    >
+                      {savingPlatformFeePct ? "..." : "Set"}
+                    </button>
+                  </div>
+                </div>
+
                 {product.status !== "archived" ? (
                   <button
                     type="button"
@@ -488,6 +624,42 @@ export default function AdminShopProductDetailPage() {
               {isPending && (
                 <div className="rounded-2xl bg-card p-5 shadow-sm dark:ring-1 dark:ring-white/10 space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Review decision</h3>
+
+                  {/* Optional fee overrides, set at the moment of approval —
+                      same effect as setting them afterward in "Manage
+                      listing" below, just one less trip. Blank = platform
+                      default. */}
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Percent className="h-3.5 w-3.5" /> Convenience fee % (optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={approveFeePctInput}
+                      onChange={(e) => setApproveFeePctInput(e.target.value)}
+                      placeholder="Platform default"
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Percent className="h-3.5 w-3.5" /> Platform (payout) fee % (optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={approvePlatformFeePctInput}
+                      onChange={(e) => setApprovePlatformFeePctInput(e.target.value)}
+                      placeholder="Platform default"
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+
                   <button
                     type="button"
                     onClick={approve}

@@ -26,7 +26,7 @@ import {
 import {
   AlertCircle, ArrowLeft, BarChart2, Bell, Calendar, CalendarClock, CheckCircle, CheckCircle2,
   ClipboardList, Copy, CreditCard, Edit3, ImageIcon, Loader, Mail, MapPin, Minus, Pause, Percent, Play, Plus, QrCode,
-  RefreshCw, RotateCcw, Search, Send, Tag, Ticket as TicketIcon, Trash2, TrendingUp, Users,
+  RefreshCw, RotateCcw, Search, Send, ShoppingBag, Tag, Ticket as TicketIcon, Trash2, TrendingUp, Users,
   Wallet, WalletMinimal, X, XCircle,
 } from "lucide-react"
 
@@ -221,6 +221,23 @@ export default function ManageEventPage() {
     try {
       await adminEventManage.setKoko(id, nextEnabled)
       toast.success(nextEnabled ? "Koko payment enabled." : "Koko payment disabled.")
+      loadEvent()
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Per-event add-on (food/liquor/merch) sales toggle — admin-only, OFF by
+  // default (opt-in, since this can gate liquor sales and needs explicit
+  // per-event sign-off, unlike Koko/convenience-fee which default ON).
+  const toggleAddons = async () => {
+    const nextEnabled = event?.addons_enabled !== true
+    setBusy(true)
+    try {
+      await adminEventManage.setAddons(id, nextEnabled)
+      toast.success(nextEnabled ? "Add-on sales enabled." : "Add-on sales disabled.")
       loadEvent()
     } catch (e: any) {
       toast.error(e?.response?.data?.message || "Failed.")
@@ -467,6 +484,30 @@ export default function ManageEventPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <CreditCard className="w-4 h-4" /> Disable Koko
+                  </button>
+                )}
+                {/* Add-on (food/liquor/merch) sales toggle — admin-only,
+                    defaults OFF unlike Koko/conv. fee above, since this can
+                    gate liquor sales and needs explicit per-event sign-off. */}
+                {event.addons_enabled !== true ? (
+                  <button
+                    type="button"
+                    onClick={toggleAddons}
+                    disabled={busy}
+                    title="Add-on sales are OFF for this event. Click to enable."
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    <ShoppingBag className="w-4 h-4" /> Enable Add-ons
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={toggleAddons}
+                    disabled={busy}
+                    title="Add-on sales are ON for this event. Click to disable."
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <ShoppingBag className="w-4 h-4" /> Disable Add-ons
                   </button>
                 )}
               </div>

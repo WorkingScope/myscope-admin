@@ -387,7 +387,10 @@ export const adminAPI = {
 
   getShopProductById: (id: string) => api.get(`/admin/shop-products/${id}`),
 
-  approveShopProduct: (id: string) => api.post(`/admin/shop-products/${id}/approve`),
+  // Optional fee overrides can be set at the moment of approval instead of
+  // a separate PATCH call afterward — omit either/both to leave unset.
+  approveShopProduct: (id: string, fees?: { convenience_fee_pct?: number | null; platform_fee_pct?: number | null }) =>
+    api.post(`/admin/shop-products/${id}/approve`, fees ?? {}),
 
   rejectShopProduct: (id: string, reason: string) =>
     api.post(`/admin/shop-products/${id}/reject`, { reason }),
@@ -407,6 +410,19 @@ export const adminAPI = {
   // keep whatever fee was snapshotted on them at checkout time.
   setShopProductConvenienceFee: (id: string, enabled: boolean) =>
     api.patch(`/admin/shop-products/${id}/convenience-fee`, { enabled }),
+
+  // Per-product convenience-fee PERCENTAGE override, on top of the on/off
+  // toggle above. Mirrors adminEventManage.setConvenienceFeePct. `pct` is a
+  // fraction (0.035 = 3.5%); pass null to clear the override.
+  setShopProductConvenienceFeePct: (id: string, pct: number | null) =>
+    api.patch(`/admin/shop-products/${id}/convenience-fee-pct`, { pct }),
+
+  // Per-product PAYOUT platform-fee percentage override — the cut MyScope
+  // keeps from this product's gross before paying the organizer out (NOT
+  // charged to the buyer). Mirrors adminEventManage.setPlatformFeePct.
+  // `pct` is a fraction (0.04 = 4%); pass null to clear the override.
+  setShopProductPlatformFeePct: (id: string, pct: number | null) =>
+    api.patch(`/admin/shop-products/${id}/platform-fee-pct`, { pct }),
 
   // Per-product Koko BNPL override, on top of the global Koko feature flag.
   // Mirrors adminEventManage.setKoko.
@@ -455,6 +471,11 @@ export const adminEventManage = {
   // Koko on this event. Default is ON.
   setKoko: (id: string, enabled: boolean) =>
     api.patch(`/admin/events/${id}/koko`, { enabled }),
+  // Add-on (food/liquor/merch) sales toggle — admin-only, same shape as
+  // setKoko/setConvenienceFee. Default is OFF (opt-in), unlike those two,
+  // since this can gate liquor sales and needs explicit per-event sign-off.
+  setAddons: (id: string, enabled: boolean) =>
+    api.patch(`/admin/events/${id}/addons`, { enabled }),
   cancel: (id: string, reason?: string) =>
     api.post(`/organizer/events/${id}/cancel`, reason ? { reason } : {}),
   postpone: (
