@@ -4,7 +4,10 @@ import axios from 'axios';
 // withCredentials: true → browser automatically sends the httpOnly auth cookie.
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api',
-  timeout: 10000,
+  // 30s, not 10s — Render's free/starter instances spin down after
+  // inactivity, and the first request after that can take 15-30s to wake
+  // the instance back up before it even starts handling the request.
+  timeout: 30000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
