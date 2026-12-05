@@ -1228,6 +1228,7 @@ function AttendeesTab({ eventId }: { eventId: string }) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [refundTarget, setRefundTarget] = useState<any>(null)
   const [resendTarget, setResendTarget] = useState<any>(null)
+  const [undoTarget, setUndoTarget] = useState<any>(null)
   const [search, setSearch] = useState("")
 
   const load = useCallback(async () => {
@@ -1250,10 +1251,21 @@ function AttendeesTab({ eventId }: { eventId: string }) {
     catch (e: any) { toast.error(e?.response?.data?.message || "Failed.") }
     finally { setBusyId(null) }
   }
+  const confirmUndo = async () => {
+    if (!undoTarget) return
+    setBusyId(undoTarget.id)
+    try { await adminEventManage.undoRefund(undoTarget.id); toast.success("Refund undone."); setUndoTarget(null); load() }
+    catch (e: any) { toast.error(e?.response?.data?.message || "Failed.") }
+    finally { setBusyId(null) }
+  }
 
   if (!rows) return <Card><Loader className="w-5 h-5 animate-spin text-muted-foreground" /></Card>
 
-  const confirmedOnly = rows.filter((b) => b.status === "Confirmed")
+  // Refunded bookings stay visible (shown in red) rather than disappearing —
+  // admin should still see who was refunded, with an Undo action right
+  // there. They're excluded from revenue/analytics/payouts elsewhere by
+  // filtering on status === "Confirmed" there.
+  const confirmedOnly = rows.filter((b) => b.status === "Confirmed" || b.status === "Refunded")
   const q = search.trim().toLowerCase()
   const filtered = q
     ? confirmedOnly.filter((b) =>
@@ -1293,17 +1305,23 @@ function AttendeesTab({ eventId }: { eventId: string }) {
             const partiallyIn = checkedTickets > 0 && checkedTickets < b.number_of_tickets
             // Refund stays blocked once ANY ticket in the booking is used.
             const anyCheckedIn = checkedTickets > 0 || !!b.checked_in_at
+            const isRefunded = b.status === "Refunded"
             return (
-              <li key={b.id} className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-sm dark:ring-1 dark:ring-white/10 sm:flex-row sm:items-start sm:justify-between">
+              <li key={b.id} className={`flex flex-col gap-3 rounded-xl bg-card p-4 shadow-sm dark:ring-1 dark:ring-white/10 sm:flex-row sm:items-start sm:justify-between ${isRefunded ? "opacity-75" : ""}`}>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{name}</span>
-                    {fullyIn && (
+                    <span className={`font-semibold ${isRefunded ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>{name}</span>
+                    {isRefunded && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">
+                        <RefreshCw className="h-3 w-3" /> Refunded
+                      </span>
+                    )}
+                    {!isRefunded && fullyIn && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                         <CheckCircle2 className="h-3 w-3" /> Checked in
                       </span>
                     )}
-                    {partiallyIn && (
+                    {!isRefunded && partiallyIn && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
                         <CheckCircle2 className="h-3 w-3" /> {checkedTickets}/{b.number_of_tickets} in
                       </span>
@@ -1324,27 +1342,41 @@ function AttendeesTab({ eventId }: { eventId: string }) {
                     {b.short_code || b.booking_reference}
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setResendTarget(b)}
-                    disabled={busyId === b.id}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    {busyId === b.id ? <Loader className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    Resend
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRefundTarget(b)}
-                    disabled={busyId === b.id || anyCheckedIn}
-                    title={anyCheckedIn ? "Can't refund — a ticket from this booking has already been checked in." : undefined}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Refund
-                  </button>
-                </div>
+                {isRefunded ? (
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setUndoTarget(b)}
+                      disabled={busyId === b.id}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-muted px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-muted/70 disabled:opacity-50"
+                    >
+                      {busyId === b.id ? <Loader className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                      Undo refund
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setResendTarget(b)}
+                      disabled={busyId === b.id}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+                    >
+                      {busyId === b.id ? <Loader className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                      Resend
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRefundTarget(b)}
+                      disabled={busyId === b.id || anyCheckedIn}
+                      title={anyCheckedIn ? "Can't refund — a ticket from this booking has already been checked in." : undefined}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Refund
+                    </button>
+                  </div>
+                )}
               </li>
             )
           })}
@@ -1397,6 +1429,36 @@ function AttendeesTab({ eventId }: { eventId: string }) {
               onClick={(e) => { e.preventDefault(); confirmRefund() }}
             >
               {busyId === refundTarget?.id ? <Loader className="h-4 w-4 animate-spin" /> : "Refund"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Undo refund — restores the booking to Confirmed and re-claims its
+          seats/inventory, but only if nothing else has taken them since
+          (the endpoint blocks and explains why if they're gone). Does not
+          reverse the actual Dialog money movement. */}
+      <AlertDialog open={undoTarget !== null} onOpenChange={(open) => { if (!open) setUndoTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Undo this refund?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {undoTarget && (
+                <>
+                  Booking {undoTarget.booking_reference} will be restored to Confirmed and its seats/tickets
+                  re-claimed, as long as they haven&apos;t already been rebooked or sold out. This does not reverse
+                  any money that was already sent back via Dialog.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setUndoTarget(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busyId === undoTarget?.id}
+              onClick={(e) => { e.preventDefault(); confirmUndo() }}
+            >
+              {busyId === undoTarget?.id ? <Loader className="h-4 w-4 animate-spin" /> : "Undo refund"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

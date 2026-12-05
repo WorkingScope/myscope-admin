@@ -534,6 +534,11 @@ export const adminEventManage = {
     api.post(`/organizer/events/${id}/bookings/${bookingId}/resend`),
   refundBooking: (id: string, bookingId: string) =>
     api.post(`/organizer/events/${id}/bookings/${bookingId}/refund`),
+  // Reverses an already-processed (Approved) refund: restores the booking to
+  // Confirmed and re-claims its seats/inventory, as long as nothing else has
+  // taken them since. Does NOT reverse the actual Dialog money movement —
+  // see the endpoint's own comment in routes/adminRefunds.js for why.
+  undoRefund: (bookingId: string) => api.post(`/admin/refunds/${bookingId}/undo`),
   checkInStatus: (id: string) => api.get(`/organizer/events/${id}/check-in-status`),
 
   // Promo codes
