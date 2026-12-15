@@ -30,6 +30,7 @@ import {
   Package,
   ShoppingBag,
   RotateCcw,
+  ShieldAlert,
 } from "lucide-react"
 import { ThemeToggle } from "../ui/theme-toggle"
 
@@ -42,6 +43,7 @@ interface NavItem {
 const allNavItems: NavItem[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Users", href: "/users", icon: Users },
+  { name: "Security", href: "/security", icon: ShieldAlert },
   { name: "Organizers", href: "/organizers", icon: Building2 },
   { name: "Events", href: "/events", icon: Calendar },
   { name: "Event Review", href: "/events/review", icon: CalendarCheck },

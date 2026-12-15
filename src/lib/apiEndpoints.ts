@@ -773,6 +773,17 @@ export const reservedEventsAPI = {
   },
 }
 
+// Security Center — read-only. Account actions (ban/unban) reuse adminAPI
+// above; this wrapper only covers the new /admin/security/* investigation
+// endpoints (overview, events feed, suspicious-users heuristic).
+export const adminSecurityAPI = {
+  getOverview: () => api.get('/admin/security/overview'),
+  getEvents: (params?: { page?: number; limit?: number; event_type?: string; severity?: string; email?: string; ip?: string }) =>
+    api.get('/admin/security/events', { params }),
+  getSuspiciousUsers: (params?: { limit?: number }) =>
+    api.get('/admin/security/suspicious-users', { params }),
+};
+
 // Auth endpoints (public)
 export const authAPI = {
   login: (email: string, password: string) => 

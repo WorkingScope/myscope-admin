@@ -73,6 +73,10 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
   
   // User Management - superadmin, moderator, support
   '/users': ['superadmin', 'moderator', 'support'],
+
+  // Security Center — superadmin only. Surfaces IPs, emails, and flagged
+  // accounts; a strictly more sensitive surface than the general Users page.
+  '/security': ['superadmin'],
   
   // Event Management
   '/events': ['superadmin', 'content-manager', 'event-manager'],
