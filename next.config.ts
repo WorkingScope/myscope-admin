@@ -30,6 +30,13 @@ const nextConfig: NextConfig = {
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
+      // Routes violations to the backend so they land in the Security Center
+      // event log instead of only ever showing up in a visitor's own
+      // devtools console. See myscope-api/routes/cspReport.js. NEXT_PUBLIC_API_URL
+      // is inconsistent across apps about whether it already includes a
+      // trailing /api (this app's does, myscope-web's doesn't) — strip it
+      // first so this never double-appends.
+      `report-uri ${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/api\/?$/, '')}/api/csp-report`,
     ].join('; ');
 
     return [
