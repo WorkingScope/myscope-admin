@@ -132,6 +132,10 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
 
   // Settings - superadmin only
   '/settings': ['superadmin'],
+
+  // Account security (self-service 2FA) — every admin role manages their
+  // own account's MFA, not just superadmin.
+  '/account-security': ['superadmin', 'content-manager', 'event-manager', 'moderator', 'support'],
   
   // Analytics - higher roles
   '/analytics': ['superadmin', 'content-manager', 'event-manager']

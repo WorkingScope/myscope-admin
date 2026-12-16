@@ -31,6 +31,7 @@ import {
   ShoppingBag,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react"
 import { ThemeToggle } from "../ui/theme-toggle"
 
@@ -61,6 +62,7 @@ const allNavItems: NavItem[] = [
   { name: "Reserved Seating Events", href: "/reserved-seating-events", icon: LayoutGrid },
   { name: "Venue Templates", href: "/venues", icon: Armchair },
   { name: "Settings", href: "/settings", icon: Settings },
+  { name: "Account Security", href: "/account-security", icon: ShieldCheck },
 ]
 
 interface AdminLayoutProps {

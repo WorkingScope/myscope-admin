@@ -773,6 +773,22 @@ export const reservedEventsAPI = {
   },
 }
 
+// Admin two-factor authentication (TOTP). setup/confirm/disable/status act on
+// the calling admin's own account (adminAuth-gated on the backend).
+// verifyLogin is the public second-factor step after a password/Google login
+// response comes back with { mfaRequired: true, mfaToken }.
+export const adminMfaAPI = {
+  // Sends a fresh SMS code to the calling admin's own on-file phone. Shared
+  // entry point for both "confirm enrollment" and "confirm disable".
+  sendCode: () => api.post('/admin/mfa/send-code'),
+  confirm: (code: string) => api.post('/admin/mfa/confirm', { code }),
+  disable: (code: string) => api.post('/admin/mfa/disable', { code }),
+  status: () => api.get('/admin/mfa/status'),
+  // Public (pre-session) — the mfaToken itself is the gate.
+  resendLoginCode: (mfaToken: string) => api.post('/admin/mfa/resend-login-code', { mfaToken }),
+  verifyLogin: (mfaToken: string, code: string) => api.post('/admin/mfa/verify-login', { mfaToken, code }),
+};
+
 // Security Center — read-only. Account actions (ban/unban) reuse adminAPI
 // above; this wrapper only covers the new /admin/security/* investigation
 // endpoints (overview, events feed, suspicious-users heuristic).
