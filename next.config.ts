@@ -12,6 +12,26 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
+    // Content-Security-Policy — REPORT-ONLY, not enforced yet. Same rationale
+    // as myscope-web/next.config.ts: Google Identity Services + Sentry are in
+    // use here too, and Next.js's own unnonced inline hydration scripts need
+    // 'unsafe-inline'. No Koko/Dialog checkout or YouTube embeds in this app,
+    // so the policy is tighter. Review DevTools console violation reports
+    // across the admin login flow before ever enforcing.
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://*.supabase.co https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
+      "frame-src https://accounts.google.com",
+      "form-action 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+
     return [
       {
         source: "/:path*",
@@ -26,6 +46,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          { key: "Content-Security-Policy-Report-Only", value: csp },
         ],
       },
     ];
