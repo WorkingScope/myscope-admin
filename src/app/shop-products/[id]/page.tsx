@@ -37,6 +37,10 @@ interface AdminProduct {
   description: string | null
   product_type: "event_product" | "shop_product"
   event_id: string | null
+  // 'product' — single SKU, price/stock_quantity below are the real fields.
+  // 'merch'   — sold as variants (see `variants` on the detail response);
+  //             price/stock_quantity here are only a rollup (MIN/SUM).
+  kind: "product" | "merch"
   price: number | string
   currency: string
   stock_quantity: number
@@ -64,6 +68,14 @@ interface AdminProduct {
   created_at: string
   organizer: { id: string; name: string; email: string } | null
   event: { id: string; title: string } | null
+}
+
+interface ProductVariant {
+  id: string
+  size: string | null
+  color: string | null
+  price: number | string
+  stock_quantity: number
 }
 
 const STATUS_META: Record<ProductStatus, { label: string; className: string }> = {
@@ -96,6 +108,7 @@ export default function AdminShopProductDetailPage() {
   const id = params?.id
 
   const [product, setProduct] = useState<AdminProduct | null>(null)
+  const [variants, setVariants] = useState<ProductVariant[]>([])
   const [unitsSold, setUnitsSold] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -126,6 +139,7 @@ export default function AdminShopProductDetailPage() {
       const res = await adminAPI.getShopProductById(id)
       const p = res.data?.data?.product ?? null
       setProduct(p)
+      setVariants(res.data?.data?.variants ?? [])
       setUnitsSold(res.data?.data?.units_sold ?? 0)
       setFeePctInput(p?.convenience_fee_pct != null ? String(p.convenience_fee_pct * 100) : "")
       setPlatformFeePctInput(p?.platform_fee_pct != null ? String(p.platform_fee_pct * 100) : "")
@@ -454,13 +468,46 @@ export default function AdminShopProductDetailPage() {
                   </div>
                 </Section>
               )}
+
+              {/* Merch: price/stock on the product row are only a rollup
+                  (MIN/SUM across variants) — review the real per-variant
+                  breakdown here instead, same read-only list treatment as
+                  event ticket types get on the event detail page. */}
+              {product.kind === "merch" && (
+                <Section title={`Variants (${variants.length})`}>
+                  {variants.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No variants added yet.</p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {variants.map((v) => {
+                        const label = [v.size, v.color].filter(Boolean).join(" / ") || "Default"
+                        return (
+                          <div key={v.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                            <span className="font-medium text-foreground">{label}</span>
+                            <span className="flex items-center gap-4 text-muted-foreground">
+                              <span>{formatMoney(v.price, product.currency)}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Package className="h-3.5 w-3.5" />
+                                {v.stock_quantity}
+                              </span>
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </Section>
+              )}
             </div>
 
             {/* Facts sidebar */}
             <div className="space-y-4 lg:col-span-1">
               <div className="rounded-2xl bg-card p-5 shadow-sm dark:ring-1 dark:ring-white/10 space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product info</h3>
-                <InfoRow icon={Tag} label="Price">{formatMoney(product.price, product.currency)}</InfoRow>
+                <InfoRow icon={Tag} label="Price">
+                  {product.kind === "merch" && "From "}
+                  {formatMoney(product.price, product.currency)}
+                </InfoRow>
                 <InfoRow icon={Package} label="Stock">{product.stock_quantity}</InfoRow>
                 <InfoRow icon={Package} label="Sold">{unitsSold}</InfoRow>
                 <InfoRow icon={Clock} label="Submitted">
