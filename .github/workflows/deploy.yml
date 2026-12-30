@@ -1,0 +1,46 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      # .env lives only on the server (PORT, HOSTNAME, secrets) and is
+      # never touched by this sync. Excludes server.js/.next too — those
+      # are build output, overwritten by the standalone copy step below.
+      - name: Rsync source to VPS
+        run: |
+          rsync -az --delete \
+            --exclude node_modules --exclude .env --exclude .env.local \
+            --exclude .next --exclude .git --exclude server.js \
+            -e "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new" \
+            ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/deploy/apps/myscope-admin/"
+
+      # Next.js `output: "standalone"` build — see myscope-web's workflow
+      # for why the static/public copy + promote-over-app-root dance is
+      # needed before PM2's server.js will serve the new build.
+      - name: Build, promote standalone bundle, and restart
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
+              set -e
+              cd /home/deploy/apps/myscope-admin
+              npm ci
+              npm run build
+              cp -r .next/static .next/standalone/.next/static
+              cp -r public .next/standalone/public
+              cp -r .next/standalone/. .
+              pm2 restart myscope-admin --update-env
+            '
