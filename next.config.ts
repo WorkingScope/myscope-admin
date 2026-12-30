@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
+      "connect-src 'self' https://api.myscope.lk https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
       "frame-src https://accounts.google.com",
       "form-action 'self'",
       "object-src 'none'",
