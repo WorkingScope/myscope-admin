@@ -405,6 +405,12 @@ export const adminAPI = {
   deleteShopProductPermanently: (id: string) =>
     api.delete(`/admin/shop-products/${id}/permanent`),
 
+  // Visibility toggle — mirrors setEventDelisted. Hides the product from
+  // every public listing without touching its approval status; the detail
+  // page stays reachable by direct link.
+  setShopProductDelisted: (id: string, delisted: boolean) =>
+    api.patch(`/admin/shop-products/${id}/delisted`, { delisted }),
+
   // Per-product convenience-fee override. Mirrors adminEventManage.setConvenienceFee
   // — the toggle only affects NEW orders placed for this product; past orders
   // keep whatever fee was snapshotted on them at checkout time.

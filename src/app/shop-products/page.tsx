@@ -16,7 +16,7 @@ import { ErrorMessage, EmptyState } from "@/components/ui/error-message"
 import { adminAPI } from "@/lib/apiEndpoints"
 import toast from "react-hot-toast"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Clock, ImageIcon, Search, ShoppingBag } from "lucide-react"
+import { Clock, Eye, EyeOff, ImageIcon, Search, ShoppingBag } from "lucide-react"
 
 type ProductStatus = "draft" | "pending_review" | "published" | "sold_out" | "rejected" | "archived"
 
@@ -30,6 +30,7 @@ interface AdminProduct {
   images: string[]
   category: string | null
   status: ProductStatus
+  delisted: boolean
   submitted_at: string | null
   created_at: string
   organizer: { id: string; name: string; email: string } | null
@@ -96,6 +97,20 @@ export default function ShopProductsReviewPage() {
   }, [statusFilter])
 
   useEffect(() => { load() }, [load])
+
+  const handleToggleDelist = async (product: AdminProduct) => {
+    const next = !product.delisted
+    // Optimistic update so the button flips instantly.
+    setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, delisted: next } : p)))
+    try {
+      await adminAPI.setShopProductDelisted(product.id, next)
+      toast.success(next ? "Product hidden from public listings" : "Product visible in listings again")
+    } catch (err: unknown) {
+      setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, delisted: !next } : p)))
+      const msg = err instanceof Error ? err.message : "Failed to update visibility"
+      toast.error(msg)
+    }
+  }
 
   const filtered = useMemo(() => {
     if (!search.trim()) return products
@@ -189,6 +204,7 @@ export default function ShopProductsReviewPage() {
                     <TableHead>Stock</TableHead>
                     <TableHead>Submitted</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Visibility</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -227,6 +243,21 @@ export default function ShopProductsReviewPage() {
                           <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.className}`}>
                             {meta.label}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleDelist(p)}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                              p.delisted
+                                ? "bg-slate-500/15 text-slate-600 hover:bg-slate-500/25 dark:text-slate-300"
+                                : "bg-muted text-muted-foreground hover:bg-muted/70"
+                            }`}
+                            title={p.delisted ? "Hidden from public listings — click to show" : "Hide from public listings (direct link still works)"}
+                          >
+                            {p.delisted ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                            {p.delisted ? "Hidden" : "Hide"}
+                          </button>
                         </TableCell>
                       </TableRow>
                     )
